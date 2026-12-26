@@ -15,7 +15,8 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { FileText, CheckCircle2, FileSpreadsheet, AlertTriangle, XCircle, Users, Calendar } from "lucide-react";
+import { FileText, CheckCircle2, FileSpreadsheet, AlertTriangle, XCircle, Users, Calendar, Bell } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import type { DashboardStats } from "@/types";
 
@@ -40,6 +41,11 @@ export function DashboardPage() {
       });
       return res.data;
     },
+  });
+
+  const { data: remindersData } = useQuery({
+    queryKey: ["dashboard-reminders"],
+    queryFn: async () => (await api.get("/reminders", { params: { page_size: 5 } })).data,
   });
 
   if (isLoading) {
@@ -194,6 +200,34 @@ export function DashboardPage() {
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
+      </div>
+
+      {/* Reminders Widget */}
+      <div className="rounded-xl bg-white p-5 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+            <Bell className="h-4 w-4 text-blue-600" /> Reminders & Follow-ups
+            <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+              {remindersData?.pending_count ?? 0} Pending • {remindersData?.overdue_count ?? 0} Overdue
+            </span>
+          </h2>
+          <Link to="/reminders" className="text-xs font-semibold text-blue-600 hover:underline">
+            View All Reminders
+          </Link>
+        </div>
+        <div className="divide-y divide-slate-100 text-xs">
+          {(!remindersData?.items || remindersData.items.length === 0) && (
+            <div className="py-3 text-slate-400">No upcoming reminders.</div>
+          )}
+          {remindersData?.items?.map((r: any) => (
+            <div key={r.uuid} className="py-2 flex items-center justify-between gap-2">
+              <div className="font-medium text-slate-800">{r.title}</div>
+              <span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${r.status === "OVERDUE" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
+                {r.status}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -9,9 +9,13 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { UploadPage } from "@/pages/UploadPage";
 import { UploadHistoryPage } from "@/pages/UploadHistoryPage";
 import { PoliciesPage } from "@/pages/PoliciesPage";
-import { SearchPage } from "@/pages/SearchPage";
 import { PolicyDetailPage } from "@/pages/PolicyDetailPage";
 import { ManualPolicyPage } from "@/pages/ManualPolicyPage";
+import { InsurersPage } from "@/pages/InsurersPage";
+import { ExcelImportPage } from "@/pages/ExcelImportPage";
+import { DocumentLibraryPage } from "@/pages/DocumentLibraryPage";
+import { RemindersPage } from "@/pages/RemindersPage";
+import { VaultPage } from "@/pages/VaultPage";
 import { EmployeesPage } from "@/pages/EmployeesPage";
 import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -56,12 +60,24 @@ export function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/upload" element={<UploadPage />} />
                 <Route path="/policies" element={<PoliciesPage />} />
-                <Route path="/search" element={<SearchPage />} />
+                <Route path="/search" element={<Navigate to="/policies" replace />} />
+                <Route path="/library" element={<DocumentLibraryPage />} />
+                <Route path="/excel-import" element={<ExcelImportPage />} />
+                <Route path="/reminders" element={<RemindersPage />} />
+                <Route path="/vault" element={<VaultPage />} />
                 <Route path="/needs-review" element={<PoliciesPage needsReviewOnly />} />
                 <Route path="/upload-history" element={<UploadHistoryPage />} />
                 <Route path="/policies/manual" element={<ManualPolicyPage />} />
                 <Route path="/policies/:uuid" element={<PolicyDetailPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
+                <Route
+                  path="/insurers"
+                  element={
+                    <AdminRoute>
+                      <InsurersPage />
+                    </AdminRoute>
+                  }
+                />
                 <Route
                   path="/employees"
                   element={

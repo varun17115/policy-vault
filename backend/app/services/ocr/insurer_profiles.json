@@ -1,0 +1,53 @@
+{
+  "version": "2.0.0",
+  "insurers": [
+    {"code": "ROYAL_SUNDARAM", "name": "Royal Sundaram General Insurance", "patterns": ["royal\\s*sundaram"]},
+    {"code": "LIBERTY_GENERAL", "name": "Liberty General Insurance", "patterns": ["liberty\\s*general\\s*insurance", "liberty\\s*videocon"]},
+    {"code": "GO_DIGIT", "name": "Go Digit General Insurance", "patterns": ["go\\s*digit\\s*general\\s*insurance", "godigit\\.com", "gdgil"]},
+    {"code": "HDFC_ERGO", "name": "HDFC ERGO General Insurance", "patterns": ["hdfc\\s*ergo"]},
+    {"code": "ICICI_LOMBARD", "name": "ICICI Lombard General Insurance", "patterns": ["icici\\s*lombard"]},
+    {"code": "BAJAJ_ALLIANZ", "name": "Bajaj Allianz General Insurance", "patterns": ["bajaj\\s*allianz"]},
+    {"code": "TATA_AIG", "name": "Tata AIG General Insurance", "patterns": ["tata\\s*aig"]},
+    {"code": "NEW_INDIA", "name": "The New India Assurance", "patterns": ["new\\s*india\\s*assurance", "\\bniacl\\b"]},
+    {"code": "SBI_GENERAL", "name": "SBI General Insurance", "patterns": ["sbi\\s*general"]},
+    {"code": "RELIANCE_GENERAL", "name": "Reliance General Insurance", "patterns": ["reliance\\s*general"]},
+    {"code": "CHOLA_MS", "name": "Cholamandalam MS General Insurance", "patterns": ["cholamandalam\\s*ms", "chola\\s*ms"]},
+    {"code": "FUTURE_GENERALI", "name": "Future Generali India Insurance", "patterns": ["future\\s*generali"]},
+    {"code": "IFFCO_TOKIO", "name": "IFFCO Tokio General Insurance", "patterns": ["iffco\\s*tokio"]},
+    {"code": "KOTAK_GENERAL", "name": "Kotak Mahindra General Insurance", "patterns": ["kotak\\s*mahindra\\s*general", "zurich\\s*kotak"]},
+    {"code": "NATIONAL_INSURANCE", "name": "National Insurance Company", "patterns": ["national\\s*insurance\\s*company", "\\bnicl\\b"]},
+    {"code": "ORIENTAL_INSURANCE", "name": "The Oriental Insurance Company", "patterns": ["oriental\\s*insurance"]},
+    {"code": "UNITED_INDIA", "name": "United India Insurance Company", "patterns": ["united\\s*india\\s*insurance", "\\buiic\\b"]},
+    {"code": "SHRIRAM_GENERAL", "name": "Shriram General Insurance", "patterns": ["shriram\\s*general"]},
+    {"code": "UNIVERSAL_SOMPO", "name": "Universal Sompo General Insurance", "patterns": ["universal\\s*sompo"]},
+    {"code": "STAR_HEALTH", "name": "Star Health and Allied Insurance", "patterns": ["star\\s*health"]},
+    {"code": "CARE_HEALTH", "name": "Care Health Insurance", "patterns": ["care\\s*health\\s*insurance", "religare\\s*health"]},
+    {"code": "NIVA_BUPA", "name": "Niva Bupa Health Insurance", "patterns": ["niva\\s*bupa", "max\\s*bupa"]},
+    {"code": "LIC", "name": "Life Insurance Corporation of India", "patterns": ["life\\s*insurance\\s*corporation", "\\blic\\s*of\\s*india\\b"]},
+    {"code": "HDFC_LIFE", "name": "HDFC Life Insurance", "patterns": ["hdfc\\s*life"]},
+    {"code": "ICICI_PRUDENTIAL", "name": "ICICI Prudential Life Insurance", "patterns": ["icici\\s*prudential"]},
+    {"code": "SBI_LIFE", "name": "SBI Life Insurance", "patterns": ["sbi\\s*life"]}
+  ],
+  "field_aliases": {
+    "policy_number": {
+      "include": ["policy no", "policy number", "policy ref no", "policyref no", "policy reference", "certificate no", "certificate number"],
+      "exclude": ["previous", "proposal", "invoice", "cover", "covernote", "old"]
+    },
+    "quote_number": {
+      "include": ["quote no", "quote number", "quotation no", "quotation number", "quote id"],
+      "exclude": ["previous"]
+    },
+    "policyholder_name": {
+      "include": ["name of insured", "insured name", "proposer name", "name of proposer", "policyholder name", "customer name", "life assured", "name"],
+      "exclude": ["nominee", "agent", "partner", "bank", "appointee", "financier", "previous", "product", "plan", "make", "model", "intermediary", "broker", "insurer", "company", "city", "state", "branch", "road", "street"]
+    },
+    "sum_insured": {
+      "include": ["sum insured", "sum assured", "coverage amount", "base sum insured"],
+      "exclude": []
+    },
+    "nominee_name": {
+      "include": ["nominee name", "name of nominee", "nominee"],
+      "exclude": ["relationship", "mobile", "address", "email", "bank", "percentage", "appointee"]
+    }
+  }
+}

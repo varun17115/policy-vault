@@ -40,7 +40,7 @@ def run_ocr_pipeline(pdf_bytes: bytes) -> OCRPipelineResult:
     if classification.category_code in ("MOTOR", "CAR", "TWO_WHEELER", "COMMERCIAL_VEHICLE"):
         fields = extract_motor_fields(pages_tuples, candidates=all_candidates, page_roles=page_roles)
     else:
-        fields = extract_health_life_other_fields(pages_tuples)
+        fields = extract_health_life_other_fields(pages_tuples, candidates=all_candidates, page_roles=page_roles)
 
     avg_text_conf = (
         sum(p.confidence for p in text_result.pages) / len(text_result.pages)
@@ -60,6 +60,7 @@ def run_ocr_pipeline(pdf_bytes: bytes) -> OCRPipelineResult:
         "insurer_code": classification.insurer_code,
         "insurer_name": classification.insurer_name,
         "document_type": classification.document_type,
+        "document_subtype": classification.document_subtype,
         "category_code": classification.category_code,
         "page_roles": page_roles,
         "fields": {k: fm.value for k, fm in fields.items()},

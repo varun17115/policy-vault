@@ -12,7 +12,9 @@ class Insurer(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
-    name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
+    short_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    logo_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     aliases_json: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

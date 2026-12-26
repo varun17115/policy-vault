@@ -5,7 +5,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.api.v1 import audit, auth, dashboard, documents, employees, policies, search, settings as settings_api
+from app.api.v1 import (
+    audit,
+    auth,
+    dashboard,
+    documents,
+    employees,
+    excel,
+    insurers,
+    library,
+    policies,
+    reminders,
+    search,
+    settings as settings_api,
+    vault,
+)
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 
@@ -64,3 +78,8 @@ app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(employees.router, prefix="/api/v1")
 app.include_router(audit.router, prefix="/api/v1")
 app.include_router(settings_api.router, prefix="/api/v1")
+app.include_router(insurers.router, prefix="/api/v1")
+app.include_router(excel.router, prefix="/api/v1")
+app.include_router(library.router, prefix="/api/v1")
+app.include_router(reminders.router, prefix="/api/v1")
+app.include_router(vault.router, prefix="/api/v1")

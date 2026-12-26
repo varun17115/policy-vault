@@ -203,3 +203,9 @@ def test_manual_policy_entry_and_attribution(client):
     dl = client.get(f"/api/v1/documents/{att_data['document_uuid']}/download", headers=headers)
     assert dl.status_code == 200
     assert dl.content.startswith(b"%PDF-")
+
+    # 6. Delete manual policy via DELETE /api/v1/policies/{uuid}
+    del_res = client.delete(f"/api/v1/policies/{pol['uuid']}", headers=headers)
+    assert del_res.status_code == 204
+    gone = client.get(f"/api/v1/policies/{pol['uuid']}", headers=headers)
+    assert gone.status_code == 404

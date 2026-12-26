@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy import func, select
@@ -7,11 +8,12 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import get_client_ip, get_current_user, require_permissions
 from app.core.config import get_settings
 from app.core.permissions import Perm, RoleName
+from app.core.security import create_signed_download_token, decode_signed_download_token
 from app.db.session import get_db
 from app.models.auth import User
-from app.models.document import Document, DocumentExtraction, DocumentProcessingJob
+from app.models.document import Document, DocumentExtraction, DocumentProcessingJob, ExtractionFieldHistory
 from app.models.policy import Policy
-from app.repositories.user_repository import extract_roles_and_permissions
+from app.repositories.user_repository import extract_roles_and_permissions, get_user_by_uuid
 from app.schemas.documents import (
     DocumentDetailOut,
     DocumentListItem,
@@ -167,6 +169,48 @@ def _get_authorized_document(db: Session, doc_uuid: str, user: User, *, allow_de
     if not _can_access_all_docs(user) and doc.uploaded_by != user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this document")
     return doc
+
+
+@router.get("/download-signed")
+def download_document_signed(
+    token: str = Query(...),
+    request: Request = None,
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        payload = decode_signed_download_token(token)
+        doc_uuid = payload["doc"]
+        user_uuid = payload["uid"]
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Download URL has expired")
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid download token")
+
+    user = get_user_by_uuid(db, user_uuid)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User unavailable")
+
+    doc = _get_authorized_document(db, doc_uuid, user)
+    pdf_bytes = get_storage_backend().read_bytes(doc.storage_key)
+    record_audit(
+        db,
+        action="DOCUMENT_DOWNLOADED",
+        resource_type="document",
+        resource_id=doc.uuid,
+        user_id=user.id,
+        metadata={"filename": doc.original_filename, "via": "signed_url"},
+        ip_address=get_client_ip(request) if request else None,
+        commit=True,
+    )
+    safe_name = doc.original_filename.replace('"', "").replace("\r", "").replace("\n", "")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/{doc_uuid}", response_model=DocumentDetailOut)
@@ -346,6 +390,70 @@ def toggle_archive_document(
     )
     db.commit()
     return {"uuid": doc.uuid, "is_archived": doc.is_archived}
+
+
+@router.post("/{doc_uuid}/download-token", response_model=dict)
+def create_download_url(
+    doc_uuid: str,
+    expires_seconds: int = Query(60, ge=10, le=600),
+    current_user: User = Depends(require_permissions(Perm.DOCUMENTS_DOWNLOAD)),
+    db: Session = Depends(get_db),
+) -> dict:
+    doc = _get_authorized_document(db, doc_uuid, current_user)
+    token = create_signed_download_token(
+        document_uuid=doc.uuid,
+        user_uuid=current_user.uuid,
+        expires_seconds=expires_seconds,
+    )
+    return {
+        "url": f"/api/v1/documents/download-signed?token={token}",
+        "expires_in": expires_seconds,
+    }
+
+
+@router.get("/{doc_uuid}/extractions", response_model=dict)
+def list_extraction_history(
+    doc_uuid: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    doc = _get_authorized_document(db, doc_uuid, current_user)
+    attempts = db.scalars(
+        select(DocumentExtraction)
+        .where(DocumentExtraction.document_id == doc.id)
+        .order_by(DocumentExtraction.version.desc())
+    ).all()
+    corrections = db.scalars(
+        select(ExtractionFieldHistory)
+        .where(ExtractionFieldHistory.document_id == doc.id)
+        .order_by(ExtractionFieldHistory.changed_at.desc())
+    ).all()
+    return {
+        "document_uuid": doc.uuid,
+        "attempts": [
+            {
+                "version": a.version,
+                "engine_used": a.engine_used,
+                "processed_by": a.processed_by,
+                "processing_attempt": a.processing_attempt,
+                "overall_confidence": a.overall_confidence,
+                "is_current": a.is_current,
+                "correction_note": a.correction_note,
+                "created_at": a.created_at,
+            }
+            for a in attempts
+        ],
+        "corrections": [
+            {
+                "field_name": c.field_name,
+                "previous_value": c.previous_value,
+                "new_value": c.new_value,
+                "change_source": c.change_source,
+                "changed_at": c.changed_at,
+            }
+            for c in corrections
+        ],
+    }
 
 
 @router.post("/{doc_uuid}/reprocess", status_code=status.HTTP_202_ACCEPTED)

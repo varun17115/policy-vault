@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Download, FileText, RefreshCw, Save, ShieldCheck, Upload, UserCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Download, FileText, RefreshCw, Save, ShieldCheck, Upload, UserCheck, XCircle } from "lucide-react";
 import { api } from "@/api/client";
 import type { PolicyDetail, TimelineEvent } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
@@ -33,6 +33,12 @@ export function PolicyDetailPage() {
     queryKey: ["policy-timeline", uuid],
     queryFn: async () => (await api.get<{ events: TimelineEvent[] }>(`/policies/${uuid}/timeline`)).data,
     enabled: Boolean(uuid),
+  });
+
+  const { data: extractionHist } = useQuery({
+    queryKey: ["extraction-history", policy?.document_uuid],
+    queryFn: async () => (await api.get(`/documents/${policy!.document_uuid}/extractions`)).data,
+    enabled: Boolean(policy?.document_uuid),
   });
 
   const [form, setForm] = useState<Record<string, string>>({});
@@ -137,11 +143,24 @@ export function PolicyDetailPage() {
   const handleVerify = async () => {
     try {
       await api.post(`/policies/${uuid}/verify`);
-      toast("Document verified");
+      toast("Policy approved and verified");
       queryClient.invalidateQueries({ queryKey: ["policy-detail", uuid] });
       queryClient.invalidateQueries({ queryKey: ["policy-timeline", uuid] });
     } catch (err: any) {
       toast(err?.response?.data?.detail || "Verification failed", "error");
+    }
+  };
+
+  const handleReject = async () => {
+    const reason = window.prompt("Enter reason for rejecting this extraction:");
+    if (!reason || !reason.trim()) return;
+    try {
+      await api.post(`/policies/${uuid}/reject`, { reason: reason.trim() });
+      toast("Extraction rejected");
+      queryClient.invalidateQueries({ queryKey: ["policy-detail", uuid] });
+      queryClient.invalidateQueries({ queryKey: ["policy-timeline", uuid] });
+    } catch (err: any) {
+      toast(err?.response?.data?.detail || "Rejection failed", "error");
     }
   };
 
@@ -192,6 +211,14 @@ export function PolicyDetailPage() {
     }
   };
 
+  const confMap = new Map(policy.field_confidences.map((f) => [f.field_name, f]));
+  const fieldInputCls = (fieldName: string) => {
+    const fc = confMap.get(fieldName);
+    const uncertain = fc && (fc.confidence < 0.75 || fc.verification_status === "FLAGGED");
+    return `w-full rounded-lg border px-3 py-1.5 text-sm disabled:bg-slate-50 ${
+      uncertain ? "border-amber-400 bg-amber-50/40" : "border-slate-300"
+    }`;
+  };
   const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50";
 
   return (
@@ -246,16 +273,38 @@ export function PolicyDetailPage() {
             </>
           )}
           {canVerify && !policy.is_verified && (
-            <button
-              type="button"
-              onClick={handleVerify}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              <CheckCircle2 className="h-4 w-4" /> Verify Extraction
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleVerify}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <CheckCircle2 className="h-4 w-4" /> Approve Policy
+              </button>
+              <button
+                type="button"
+                onClick={handleReject}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+              >
+                <XCircle className="h-4 w-4" /> Reject
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {policy.validation_warnings && policy.validation_warnings.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 space-y-1">
+          <div className="font-semibold flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4" /> Validation Warnings (Needs Review)
+          </div>
+          <ul className="list-disc pl-5">
+            {policy.validation_warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-slate-200">
@@ -328,10 +377,10 @@ export function PolicyDetailPage() {
                   </select>
                 </Field>
                 <Field label="Quote Number">
-                  <input disabled={!canEdit} value={form.quote_number || ""} onChange={(e) => setForm({ ...form, quote_number: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.quote_number || ""} onChange={(e) => setForm({ ...form, quote_number: e.target.value })} className={fieldInputCls("quote_number")} />
                 </Field>
                 <Field label="Policy Number">
-                  <input disabled={!canEdit} value={form.policy_number || ""} onChange={(e) => setForm({ ...form, policy_number: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.policy_number || ""} onChange={(e) => setForm({ ...form, policy_number: e.target.value })} className={fieldInputCls("policy_number")} />
                 </Field>
                 <Field label="Product Name">
                   <input disabled={!canEdit} value={form.product_name || ""} onChange={(e) => setForm({ ...form, product_name: e.target.value })} className={inputCls} />
@@ -349,7 +398,7 @@ export function PolicyDetailPage() {
                   <input disabled={!canEdit} value={form.gst_amount || ""} onChange={(e) => setForm({ ...form, gst_amount: e.target.value })} className={inputCls} />
                 </Field>
                 <Field label="Total Premium (₹)">
-                  <input disabled={!canEdit} value={form.total_premium || ""} onChange={(e) => setForm({ ...form, total_premium: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.total_premium || ""} onChange={(e) => setForm({ ...form, total_premium: e.target.value })} className={fieldInputCls("total_premium")} />
                 </Field>
               </div>
             </div>
@@ -358,7 +407,7 @@ export function PolicyDetailPage() {
               <h2 className="text-sm font-semibold text-slate-800 mb-4">Policyholder Details</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Field label="Full / Proposer Name">
-                  <input disabled={!canEdit} value={form.policyholder_name || ""} onChange={(e) => setForm({ ...form, policyholder_name: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.policyholder_name || ""} onChange={(e) => setForm({ ...form, policyholder_name: e.target.value })} className={fieldInputCls("policyholder_name")} />
                 </Field>
                 <Field label="Mobile Number">
                   <input disabled={!canEdit} value={form.mobile_number || ""} onChange={(e) => setForm({ ...form, mobile_number: e.target.value })} className={inputCls} />
@@ -373,13 +422,13 @@ export function PolicyDetailPage() {
               <h2 className="text-sm font-semibold text-slate-800 mb-4">Vehicle Details</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Field label="Registration Number">
-                  <input disabled={!canEdit} value={form.registration_number || ""} onChange={(e) => setForm({ ...form, registration_number: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.registration_number || ""} onChange={(e) => setForm({ ...form, registration_number: e.target.value })} className={fieldInputCls("registration_number")} />
                 </Field>
                 <Field label="Engine Number">
-                  <input disabled={!canEdit} value={form.engine_number || ""} onChange={(e) => setForm({ ...form, engine_number: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.engine_number || ""} onChange={(e) => setForm({ ...form, engine_number: e.target.value })} className={fieldInputCls("engine_number")} />
                 </Field>
                 <Field label="Chassis Number">
-                  <input disabled={!canEdit} value={form.chassis_number || ""} onChange={(e) => setForm({ ...form, chassis_number: e.target.value })} className={inputCls} />
+                  <input disabled={!canEdit} value={form.chassis_number || ""} onChange={(e) => setForm({ ...form, chassis_number: e.target.value })} className={fieldInputCls("chassis_number")} />
                 </Field>
                 <Field label="Make">
                   <input disabled={!canEdit} value={form.vehicle_make || ""} onChange={(e) => setForm({ ...form, vehicle_make: e.target.value })} className={inputCls} />
@@ -419,46 +468,69 @@ export function PolicyDetailPage() {
       )}
 
       {activeTab === "evidence" && (
-        <div className="rounded-xl bg-white border border-slate-200 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Field</th>
-                <th className="px-4 py-3">Extracted Value</th>
-                <th className="px-4 py-3">Confidence</th>
-                <th className="px-4 py-3">Page</th>
-                <th className="px-4 py-3">Method</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Source Evidence</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {policy.field_confidences.length === 0 && (
+        <div className="space-y-6">
+          <div className="rounded-xl bg-white border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 uppercase text-slate-500">
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    No OCR field evidence available (manual entry or pending OCR).
-                  </td>
+                  <th className="px-4 py-3">Field</th>
+                  <th className="px-4 py-3">Extracted Value</th>
+                  <th className="px-4 py-3">Confidence</th>
+                  <th className="px-4 py-3">Page</th>
+                  <th className="px-4 py-3">Method</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Source Evidence</th>
                 </tr>
-              )}
-              {policy.field_confidences.map((fc) => (
-                <tr key={fc.field_name}>
-                  <td className="px-4 py-2.5 font-mono font-semibold text-slate-800">{fc.field_name}</td>
-                  <td className="px-4 py-2.5 text-slate-900">{fc.field_value || "—"}</td>
-                  <td className="px-4 py-2.5">{(fc.confidence * 100).toFixed(0)}%</td>
-                  <td className="px-4 py-2.5">{fc.source_page || "—"}</td>
-                  <td className="px-4 py-2.5 font-mono text-slate-500">{fc.extraction_method || "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${fc.is_corrected ? "bg-blue-100 text-blue-800" : fc.confidence < 0.7 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-                      {fc.verification_status || (fc.is_corrected ? "CORRECTED" : "PENDING")}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-500 max-w-xs truncate" title={fc.source_snippet || ""}>
-                    {fc.source_snippet || "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {policy.field_confidences.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                      No OCR field evidence available (manual entry or pending OCR).
+                    </td>
+                  </tr>
+                )}
+                {policy.field_confidences.map((fc) => (
+                  <tr key={fc.field_name} className={fc.confidence < 0.75 ? "bg-amber-50/40" : ""}>
+                    <td className="px-4 py-2.5 font-mono font-semibold text-slate-800">{fc.field_name}</td>
+                    <td className="px-4 py-2.5 text-slate-900">{fc.field_value || "—"}</td>
+                    <td className="px-4 py-2.5">{(fc.confidence * 100).toFixed(0)}%</td>
+                    <td className="px-4 py-2.5">{fc.source_page || "—"}</td>
+                    <td className="px-4 py-2.5 font-mono text-slate-500">{fc.extraction_method || "—"}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${fc.is_corrected ? "bg-blue-100 text-blue-800" : fc.confidence < 0.75 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                        {fc.verification_status || (fc.is_corrected ? "CORRECTED" : "PENDING")}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-500 max-w-xs truncate" title={fc.source_snippet || ""}>
+                      {fc.source_snippet || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {extractionHist?.attempts?.length > 0 && (
+            <div className="rounded-xl bg-white border border-slate-200 p-5 space-y-3">
+              <h3 className="text-sm font-semibold text-slate-800">Extraction Attempts History</h3>
+              <div className="divide-y divide-slate-100 text-xs">
+                {extractionHist.attempts.map((a: any) => (
+                  <div key={a.version} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-semibold text-slate-800">Attempt #{a.processing_attempt}</span> •{" "}
+                      <span className="font-mono text-slate-600">{a.engine_used}</span> •{" "}
+                      <span>{(a.overall_confidence * 100).toFixed(1)}%</span>
+                      {a.is_current && (
+                        <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">CURRENT</span>
+                      )}
+                    </div>
+                    <div className="text-slate-500">{fmtDateTime(a.created_at)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

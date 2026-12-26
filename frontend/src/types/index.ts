@@ -120,6 +120,7 @@ export interface PolicyDetail extends PolicyListItem {
   page_count: number;
   is_scanned: boolean;
   field_confidences: FieldConfidence[];
+  validation_warnings?: string[];
   activity_ownership?: ActivityOwnership | null;
 }
 

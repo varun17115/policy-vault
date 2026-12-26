@@ -78,3 +78,25 @@ def decode_access_token(token: str) -> dict[str, Any]:
     if payload.get("type") != "access":
         raise jwt.InvalidTokenError("Invalid token type")
     return payload
+
+
+def create_signed_download_token(*, document_uuid: str, user_uuid: str, expires_seconds: int = 60) -> str:
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(seconds=expires_seconds)
+    payload: dict[str, Any] = {
+        "doc": document_uuid,
+        "uid": user_uuid,
+        "type": "download",
+        "iat": int(now.timestamp()),
+        "exp": int(expire.timestamp()),
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
+
+
+def decode_signed_download_token(token: str) -> dict[str, Any]:
+    settings = get_settings()
+    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+    if payload.get("type") != "download":
+        raise jwt.InvalidTokenError("Invalid download token")
+    return payload

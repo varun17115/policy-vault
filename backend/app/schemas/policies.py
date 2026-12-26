@@ -92,7 +92,12 @@ class PolicyDetailOut(PolicyListItem):
     page_count: int = 0
     is_scanned: bool = False
     field_confidences: list[dict[str, Any]] = []
+    validation_warnings: list[str] = []
     activity_ownership: ActivityOwnershipOut | None = None
+
+
+class RejectPolicyRequest(BaseModel):
+    reason: str = Field(min_length=2, max_length=500)
 
 
 class ManualPolicyCreateRequest(BaseModel):

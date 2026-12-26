@@ -37,7 +37,31 @@ def _meaningful_char_count(text: str) -> int:
     return len(re.sub(r"[^A-Za-z0-9]", "", text or ""))
 
 
-def _run_tesseract_on_image(img_bgr: np.ndarray) -> tuple[str, float]:
+_rapid_ocr = None
+
+
+def _get_rapid_ocr():
+    global _rapid_ocr
+    if _rapid_ocr is None:
+        from rapidocr_onnxruntime import RapidOCR
+        _rapid_ocr = RapidOCR()
+    return _rapid_ocr
+
+
+def _run_ocr_on_image(img_bgr: np.ndarray) -> tuple[str, float, str]:
+    # Try RapidOCR first (works cross-platform without external binary), then Tesseract fallback
+    try:
+        engine = _get_rapid_ocr()
+        result, _ = engine(img_bgr)
+        if result:
+            lines = [item[1] for item in result if item and len(item) >= 2 and item[1]]
+            confs = [float(item[2]) for item in result if item and len(item) >= 3]
+            if lines:
+                avg_c = sum(confs) / len(confs) if confs else 0.75
+                return "\n".join(lines), round(avg_c, 4), "rapidocr"
+    except Exception:
+        pass
+
     settings = get_settings()
     if settings.TESSERACT_CMD:
         pytesseract.pytesseract.tesseract_cmd = settings.TESSERACT_CMD
@@ -56,7 +80,7 @@ def _run_tesseract_on_image(img_bgr: np.ndarray) -> tuple[str, float]:
                 pass
     raw_text = pytesseract.image_to_string(pil_img)
     avg_conf = sum(confs) / len(confs) if confs else 0.55
-    return raw_text, round(avg_conf, 4)
+    return raw_text, round(avg_conf, 4), "tesseract"
 
 
 def extract_document_text(pdf_bytes: bytes) -> ExtractedDocumentText:
@@ -99,6 +123,8 @@ def extract_document_text(pdf_bytes: bytes) -> ExtractedDocumentText:
                 if _meaningful_char_count(p_text) >= _meaningful_char_count(fitz_text) * 0.85
                 else fitz_text
             )
+            # Normalize soft-hyphens (\xad) so hyphenated policy numbers/dates match cleanly
+            native_text = native_text.replace("\xad", "-")
 
             if not insp.needs_ocr and _meaningful_char_count(native_text) >= 40:
                 used_native = True
@@ -106,7 +132,7 @@ def extract_document_text(pdf_bytes: bytes) -> ExtractedDocumentText:
                     PageText(
                         page_number=idx + 1,
                         text=native_text.strip(),
-                        blocks=raw_blocks,
+                        blocks=[b.replace("\xad", "-") for b in raw_blocks],
                         tables=p_tables,
                         is_ocr=False,
                         confidence=0.98,
@@ -118,7 +144,7 @@ def extract_document_text(pdf_bytes: bytes) -> ExtractedDocumentText:
                 img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
                 img_bgr = img_arr[:, :, ::-1].copy() if pix.n == 3 else img_arr.copy()
                 try:
-                    ocr_text, ocr_conf = _run_tesseract_on_image(img_bgr)
+                    ocr_text, ocr_conf, _ = _run_ocr_on_image(img_bgr)
                 except Exception:
                     ocr_text, ocr_conf = native_text.strip(), 0.25
                 pages.append(

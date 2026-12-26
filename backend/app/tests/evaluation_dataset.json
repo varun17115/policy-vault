@@ -1,0 +1,88 @@
+{
+  "version": "2.0.0",
+  "reference_documents": [
+    {
+      "id": "hdfc_ergo_ev_car",
+      "filename": "2302209048529100000-1.pdf",
+      "expected": {
+        "insurer_code": "HDFC_ERGO",
+        "document_type": "ISSUED_POLICY",
+        "category_code": "CAR",
+        "fields": {
+          "policy_number": "2302209048529100000",
+          "policyholder_name": "M/S KTEX NONWOVENS PVT LTD",
+          "start_date": "2026-09-30",
+          "expiry_date": "2029-09-29",
+          "total_premium": 116424.0
+        }
+      }
+    },
+    {
+      "id": "liberty_misc_vehicle",
+      "filename": "D__Shared_PDFFILES_3156_PolicySchedule_202601050039955_PolicySchedule.pdf",
+      "expected": {
+        "insurer_code": "LIBERTY_GENERAL",
+        "document_type": "ISSUED_POLICY",
+        "category_code": "CAR",
+        "fields": {
+          "policy_number": "2018-400203-25-7000597-00-000",
+          "policyholder_name": "M/S SADBHAVNA SEVA FOUNDATION",
+          "registration_number": "GJ03PA6132",
+          "start_date": "2026-01-10",
+          "expiry_date": "2027-01-09",
+          "total_premium": 10778.0
+        }
+      }
+    },
+    {
+      "id": "hdfc_ergo_goldcoin_fire",
+      "filename": "GOLDCOIN ANGEL CPP FILM PVT.LTD FIRE (1).pdf",
+      "expected": {
+        "insurer_code": "HDFC_ERGO",
+        "document_type": "ISSUED_POLICY",
+        "category_code": "PROPERTY",
+        "fields": {
+          "policy_number": "2949207771967201000",
+          "policyholder_name": "GOLDCOIN ANGEL CPP FILM PVT.LTD.",
+          "start_date": "2026-10-01",
+          "expiry_date": "2027-09-30",
+          "total_premium": 61575.0
+        }
+      }
+    },
+    {
+      "id": "chola_ms_scanned_cv",
+      "filename": "PolicyCopy (6).pdf",
+      "expected": {
+        "insurer_code": "CHOLA_MS",
+        "document_type": "ISSUED_POLICY",
+        "category_code": "COMMERCIAL_VEHICLE",
+        "fields": {
+          "policy_number": "3379/04897684/000/00",
+          "policyholder_name": "ADITYA MARKETING TOTAL DISTRIBUTORS",
+          "registration_number": "GJ03BZ6849",
+          "start_date": "2026-11-18",
+          "expiry_date": "2027-11-17",
+          "total_premium": 16149.0
+        }
+      }
+    },
+    {
+      "id": "go_digit_cpm_property",
+      "filename": "DG_CPM_SCHEDULE_D312524690_1796624949417.pdf",
+      "expected": {
+        "insurer_code": "GO_DIGIT",
+        "document_type": "ISSUED_POLICY",
+        "category_code": "PROPERTY",
+        "fields": {
+          "policy_number": "D312524690",
+          "policyholder_name": "PUJAM INFRASTRUCTURE PRIVATE LIMITED",
+          "start_date": "2026-12-12",
+          "expiry_date": "2027-12-11",
+          "net_premium": 10010.53,
+          "total_premium": 11812.41
+        }
+      }
+    }
+  ]
+}

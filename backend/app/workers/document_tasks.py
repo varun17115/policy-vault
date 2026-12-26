@@ -38,3 +38,10 @@ def process_document_task(self, document_id: int, job_id: int | None = None) -> 
                 job.completed_at = datetime.now(timezone.utc)
                 db.commit()
             return "FAILED"
+
+
+@celery_app.task
+def generate_expiry_reminders_task(days_list: list[int] | None = None) -> int:
+    from app.api.v1.reminders import generate_expiry_reminders_sync
+    with SessionLocal() as db:
+        return generate_expiry_reminders_sync(db, days_list)

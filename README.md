@@ -131,3 +131,11 @@ All PDFs are accessed through `app.services.storage_service.StorageBackend`. To 
 1. Implement `S3StorageBackend(StorageBackend)` using `boto3` with private bucket ACLs and server-side encryption (`AES256` / `aws:kms`).
 2. Sync `backend/storage/policies/` to your private bucket preserving the `YYYY/MM/<uuid>.pdf` key structure.
 3. Set `STORAGE_BACKEND=s3` in `.env` and return `S3StorageBackend()` in `get_storage_backend()`.
+
+---
+
+## 7. Adding a New Insurer or Policy Format
+
+1. **Add Insurer & Alias Profile**: Open [insurer_profiles.json](file:///d:/projects/Policy-holder/backend/app/services/ocr/insurer_profiles.json) and add the insurer's `code`, `name`, and regex `patterns` under `"insurers"`, plus any new label synonyms under `"field_aliases"`.
+2. **Seed in Database**: Add the insurer to `DEFAULT_INSURERS` in `backend/scripts/init_db.py` (or insert into `insurers` table) and run `python scripts/init_db.py`.
+3. **Add Evaluation Fixture**: Add the new PDF and expected fields to `backend/app/tests/evaluation_dataset.json` and run `pytest -v app/tests/test_ocr_evaluation.py`.

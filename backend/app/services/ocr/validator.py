@@ -52,11 +52,20 @@ def validate_extracted_fields(
     if isinstance(net_p, (int, float)) and isinstance(tot_p, (int, float)) and tot_p < net_p:
         warnings.append("Total premium is less than net premium")
 
-    # Vehicle registration format check for motor categories
+    if classification_confidence < 0.75 or document_type == "OTHER":
+        warnings.append("Uncertain document classification")
+
+    # Vehicle registration, engine & chassis checks for motor categories
     if category_code in ("MOTOR", "CAR", "TWO_WHEELER", "COMMERCIAL_VEHICLE"):
         reg = fields.get("registration_number").value if fields.get("registration_number") else None
         if reg and not re.match(r"^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{3,4}$", str(reg)):
             warnings.append(f"Unusual vehicle registration format: {reg}")
+        eng = fields.get("engine_number").value if fields.get("engine_number") else None
+        if eng and len(str(eng)) < 5:
+            warnings.append(f"Suspicious engine number length: {eng}")
+        chs = fields.get("chassis_number").value if fields.get("chassis_number") else None
+        if chs and len(str(chs)) < 10:
+            warnings.append(f"Suspicious chassis number length: {chs}")
 
     field_confs = [fm.confidence for fm in fields.values()]
     avg_field_conf = sum(field_confs) / len(field_confs) if field_confs else 0.0

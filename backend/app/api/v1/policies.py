@@ -28,6 +28,7 @@ from app.schemas.policies import (
     PolicyListItem,
     PolicyUpdateRequest,
     PolicyholderOut,
+    RejectPolicyRequest,
     VehicleOut,
 )
 from app.services.audit_service import record_audit
@@ -251,12 +252,21 @@ async def create_manual_policy(
 def list_policies(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    q: str | None = Query(None, max_length=150),
     record_type: str | None = Query(None),
     creation_source: str | None = Query(None),
     insurer_code: str | None = Query(None),
     category_code: str | None = Query(None),
     processing_status: str | None = Query(None),
+    policy_status: str | None = Query(None),
+    start_from: date | None = Query(None),
+    start_to: date | None = Query(None),
+    expiry_from: date | None = Query(None),
+    expiry_to: date | None = Query(None),
+    uploaded_by_uuid: str | None = Query(None),
     expiring_within_days: int | None = Query(None, ge=1, le=365),
+    sort_by: str = Query("created_at", pattern="^(created_at|start_date|expiry_date|total_premium|policy_number)$"),
+    sort_dir: str = Query("desc", pattern="^(asc|desc)$"),
     current_user: User = Depends(require_permissions(Perm.POLICIES_READ)),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -264,6 +274,10 @@ def list_policies(
     stmt = (
         select(Policy)
         .outerjoin(Document, Policy.document_id == Document.id)
+        .outerjoin(Policyholder, Policy.policyholder_id == Policyholder.id)
+        .outerjoin(Vehicle, Policy.vehicle_id == Vehicle.id)
+        .outerjoin(Insurer, Policy.insurer_id == Insurer.id)
+        .outerjoin(InsuranceCategory, Policy.category_id == InsuranceCategory.id)
         .options(
             joinedload(Policy.document),
             joinedload(Policy.insurer),
@@ -283,18 +297,47 @@ def list_policies(
                 Policy.manually_created_by_user_id == current_user.id,
             )
         )
+    if q and q.strip():
+        term = q.strip()
+        norm_term = term.replace(" ", "").replace("-", "").upper()
+        like = f"%{term}%"
+        like_norm = f"%{norm_term}%"
+        stmt = stmt.where(
+            or_(
+                Policy.policy_number.ilike(like),
+                Policy.quote_number.ilike(like),
+                Policyholder.full_name.ilike(like),
+                Policyholder.mobile_number.ilike(like),
+                Vehicle.registration_number.ilike(like_norm),
+                Vehicle.engine_number.ilike(like),
+                Vehicle.chassis_number.ilike(like),
+                Insurer.name.ilike(like),
+            )
+        )
     if record_type:
         stmt = stmt.where(Policy.record_type == record_type)
     if creation_source:
         stmt = stmt.where(Policy.creation_source == creation_source)
     if processing_status:
         stmt = stmt.where(Document.processing_status == processing_status)
+    if policy_status:
+        stmt = stmt.where(Policy.policy_status == policy_status)
     if insurer_code:
-        stmt = stmt.join(Insurer, Policy.insurer_id == Insurer.id).where(Insurer.code == insurer_code)
+        stmt = stmt.where(Insurer.code == insurer_code)
     if category_code:
-        stmt = stmt.join(InsuranceCategory, Policy.category_id == InsuranceCategory.id).where(
-            InsuranceCategory.code == category_code
-        )
+        stmt = stmt.where(InsuranceCategory.code == category_code)
+    if start_from:
+        stmt = stmt.where(Policy.start_date >= start_from)
+    if start_to:
+        stmt = stmt.where(Policy.start_date <= start_to)
+    if expiry_from:
+        stmt = stmt.where(Policy.expiry_date >= expiry_from)
+    if expiry_to:
+        stmt = stmt.where(Policy.expiry_date <= expiry_to)
+    if uploaded_by_uuid:
+        u_obj = db.scalar(select(User).where(User.uuid == uploaded_by_uuid))
+        if u_obj:
+            stmt = stmt.where(or_(Document.uploaded_by == u_obj.id, Policy.manually_created_by_user_id == u_obj.id))
     if expiring_within_days is not None:
         today = date.today()
         stmt = stmt.where(
@@ -302,10 +345,20 @@ def list_policies(
             Policy.expiry_date <= today + timedelta(days=expiring_within_days),
         )
 
+    sort_col_map = {
+        "created_at": Policy.created_at,
+        "start_date": Policy.start_date,
+        "expiry_date": Policy.expiry_date,
+        "total_premium": Policy.total_premium,
+        "policy_number": Policy.policy_number,
+    }
+    col = sort_col_map[sort_by]
+    order_expr = col.asc() if sort_dir == "asc" else col.desc()
+
     count_stmt = select(func.count()).select_from(stmt.with_only_columns(Policy.id).subquery())
     total = db.scalar(count_stmt) or 0
     rows = db.scalars(
-        stmt.order_by(Policy.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        stmt.order_by(order_expr).offset((page - 1) * page_size).limit(page_size)
     ).unique().all()
 
     return {
@@ -428,6 +481,7 @@ def get_policy_detail(
             }
             for f in (ext.field_confidences if ext else [])
         ],
+        validation_warnings=(ext.extracted_json or {}).get("validation_warnings", []) if ext else [],
         activity_ownership=ownership,
     )
 
@@ -653,6 +707,59 @@ def verify_policy(
     )
     db.commit()
     return get_policy_detail(policy_uuid=policy_uuid, current_user=current_user, db=db)
+
+
+@router.post("/{policy_uuid}/reject", response_model=PolicyDetailOut)
+def reject_policy(
+    policy_uuid: str,
+    payload: RejectPolicyRequest,
+    request: Request,
+    current_user: User = Depends(require_permissions(Perm.POLICIES_VERIFY)),
+    db: Session = Depends(get_db),
+) -> PolicyDetailOut:
+    pol = _get_authorized_policy(db, policy_uuid, current_user)
+    pol.is_verified = False
+    pol.verified_by_user_id = None
+    pol.verified_at = None
+    pol.last_modified_by_user_id = current_user.id
+    if pol.document:
+        pol.document.processing_status = "REJECTED"
+
+    record_audit(
+        db,
+        action="POLICY_REJECTED",
+        resource_type="policy",
+        resource_id=pol.uuid,
+        user_id=current_user.id,
+        metadata={"reason": payload.reason},
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    return get_policy_detail(policy_uuid=policy_uuid, current_user=current_user, db=db)
+
+
+@router.delete("/{policy_uuid}", status_code=status.HTTP_204_NO_CONTENT)
+def soft_delete_policy(
+    policy_uuid: str,
+    request: Request,
+    current_user: User = Depends(require_permissions(Perm.DOCUMENTS_DELETE)),
+    db: Session = Depends(get_db),
+) -> None:
+    pol = _get_authorized_policy(db, policy_uuid, current_user)
+    now = datetime.now(timezone.utc)
+    pol.deleted_at = now
+    pol.last_modified_by_user_id = current_user.id
+    if pol.document:
+        pol.document.deleted_at = now
+    record_audit(
+        db,
+        action="POLICY_DELETED",
+        resource_type="policy",
+        resource_id=pol.uuid,
+        user_id=current_user.id,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
 
 
 @router.post("/{policy_uuid}/attach-pdf", response_model=PolicyDetailOut)

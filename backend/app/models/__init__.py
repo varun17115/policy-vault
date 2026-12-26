@@ -8,15 +8,24 @@ from app.models.document import (
     ExtractionFieldConfidence,
     ExtractionFieldHistory,
 )
+from app.models.operations import (
+    CustomerIdentityDocument,
+    ExcelImportBatch,
+    ExcelImportRow,
+    Reminder,
+)
 from app.models.policy import Policy, Policyholder, Vehicle
 from app.models.reference import InsuranceCategory, Insurer, SystemSetting
 
 __all__ = [
     "AuditLog",
+    "CustomerIdentityDocument",
     "Document",
     "DocumentExtraction",
     "DocumentProcessingJob",
     "DocumentVersion",
+    "ExcelImportBatch",
+    "ExcelImportRow",
     "ExtractionFieldConfidence",
     "ExtractionFieldHistory",
     "InsuranceCategory",
@@ -25,6 +34,7 @@ __all__ = [
     "Policy",
     "Policyholder",
     "RefreshToken",
+    "Reminder",
     "Role",
     "RolePermission",
     "SystemSetting",

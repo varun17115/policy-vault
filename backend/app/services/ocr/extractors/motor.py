@@ -98,6 +98,8 @@ def _find_layout_match(
 
     ordered = sorted(candidates, key=lambda c: (ROLE_PRIORITY.get(c.page_role, 9), c.page_number))
     for c in ordered:
+        if c.method == "table_header":
+            continue
         nl = _norm_label(c.label)
         if any(ex in nl for ex in excludes):
             continue
@@ -161,10 +163,10 @@ def extract_motor_fields(
 
     # 2. Policy Number (never confuse with Previous Policy / Proposal / Invoice)
     def _clean_policy_no(v: str) -> str | None:
-        # Handle spaced digits like "2302 2080 5859 0600 000" or "D300707349 / 14122026"
-        head = v.split("/")[0].strip()
+        # Handle spaced digits like "2302 2080 5859 0600 000" or "D300707349 / 14122026" while keeping "3379/04897684/000/00"
+        head = v.split(" / ")[0].strip()
         compact = re.sub(r"\s+", "", head)
-        if re.match(r"^[A-Z0-9\-]{6,32}$", compact, re.I) and any(ch.isdigit() for ch in compact):
+        if re.match(r"^[A-Z0-9/\-]{6,32}$", compact, re.I) and any(ch.isdigit() for ch in compact):
             return compact
         return None
 
@@ -173,7 +175,7 @@ def extract_motor_fields(
         m = search_pages_patterns(
             ordered_pages,
             [
-                r"(?<!Previous\s)(?<!Old\s)Policy\s*(?:Ref\.?\s*No\.?|No\.?|Number)\s*[:\-]?\s*([A-Z0-9](?:[A-Z0-9\s\-]{5,32}[A-Z0-9]))(?:\s*/|\s+Policy|\s+Period|\n|$)",
+                r"(?<!Previous\s)(?<!Old\s)Policy\s*(?:Ref\.?\s*No\.?|No\.?|Number)\s*[:\-]?\s*([A-Z0-9](?:[A-Z0-9/\s\-]{5,32}[A-Z0-9]))(?:\s+/|\s+Policy|\s+Period|\n|$)",
             ],
             confidence=0.91,
         )
@@ -208,6 +210,22 @@ def extract_motor_fields(
         if len(v) < 3 or len(v) > 80:
             return None
         low = v.lower()
+        if low in (
+            "name",
+            "insured",
+            "proposer",
+            "policyholder",
+            "customer",
+            "covered",
+            "not covered",
+            "opted",
+            "not opted",
+            "yes",
+            "no",
+            "included",
+            "excluded",
+        ):
+            return None
         if any(
             bad in low
             for bad in (
@@ -226,6 +244,11 @@ def extract_motor_fields(
                 "section",
                 "posp",
                 "code",
+                "last known",
+                "intermediary",
+                "broker",
+                "turtlemint",
+                "insurance",
             )
         ):
             return None
@@ -240,9 +263,13 @@ def extract_motor_fields(
         m = search_pages_patterns(
             ordered_pages,
             [
-                r"(?:Name\s*of\s*Insured|Insured\s*Name|Proposer\s*Name|Name\s*of\s*(?:the\s*)?Proposer|Geographical\s*Area\s+India\s+Insured)\s*[:\-]?\s*(?:\([^\)]*\)\s*)?([A-Z][A-Za-z\s\.]{2,70}?)(?:\s+Address|\s{2,}|\n|$)",
-                r"\bInsured\s+([A-Z][A-Z\s\.]{4,60}?)\s+Address\b",
-                r"(?:Vehicle\s+Details\s+Policy\s+Details\s*\n\s*)((?:MR|MRS|MS|SHRI|SMT)\.?\s+[A-Z][A-Z\s\.]{3,60}?)(?:\s+Make|\n)",
+                r"(?<!Intermediary\s)(?:Name\s*of\s*Insured|Insured\s*Name|Proposer\s*Name|Name\s*of\s*(?:the\s*)?Proposer|Geographical\s*Area\s+India\s+Insured)\s*[:\-]?\s*(?:\([^\)]*\)\s*)?([A-Z][A-Za-z0-9\s\.&]{2,70}?)(?:\s+Address|\s{2,}|\n|$)",
+                r"\bInsured\s+((?:M/S|MR|MRS|MS|SHRI|SMT)\.?\s*[A-Z][A-Z0-9\s\.&]{3,65}?)(?:\s+Address|\s+Covernote|\n|$)",
+                r"(?:Vehicle\s+Details\s+Policy\s+Details\s*\n\s*)((?:M/S|MR|MRS|MS|SHRI|SMT)\.?\s+[A-Z][A-Z0-9\s\.&]{3,65}?)(?:\s+Make|\n)",
+                r"^((?:M/S|MR|MRS|MS|SHRI|SMT)\.?\s+[A-Z][A-Z0-9\s\.&]{3,65}?)\s+(?:Make\s+|Communication\s+Address)",
+                r"^((?:M/S|MR|MRS|MS|SHRI|SMT)\.?\s+[A-Z][A-Z0-9\s\.&]{3,65}?)\s*\n\s*(?:Communication\s+Address|\d{2,6}\s+[A-Z]|PLOT\s+NO|SURVEY\s+NO)",
+                r"Name\s*(?:&|and)\s*Communication\s*Address\s*[:\-]?\s*\n(?:Name[^\n]*\n)?([A-Z][A-Z0-9\s\.&]{3,65}?)(?:\s+SURVEY\s+NO|\s+PLOT\s+NO|\n|$)",
+                r"(?m)^Name\s*[:\-]?\s*([A-Z][A-Za-z0-9\s\.&]{2,70}?)(?:\s+Policy\s+Number|\s+Address|\s+Vehicle\s+Registration|\s{2,}|\n|$)",
                 r"^Name\s+([A-Z][A-Z\s\.]{3,60}?)\s+Vehicle\s+Registration",
             ],
             confidence=0.88,
@@ -286,7 +313,7 @@ def extract_motor_fields(
             ordered_pages,
             [
                 r"(?:Registration\s*(?:No|Number|Mark\s*&\s*No\.?)|Vehicle\s*Registration\s*No\.?)\s*[:\-]?\s*([A-Z]{2}[\s\-]?\d{1,2}[\s\-]?[A-Z]{1,3}[\s\-]?\d{3,4})",
-                r"\b([A-Z]{2}[\-]?\d{2}[\-]?[A-Z]{1,3}[\-]?\d{4})\b",
+                r"\b([A-Z]{2}[\s\-]?\d{2}[\s\-]?[A-Z]{1,3}[\s\-]?\d{4})\b",
             ],
             confidence=0.92,
         )
@@ -501,6 +528,7 @@ def extract_motor_fields(
         ordered_pages,
         [
             rf"(?:To\s*Midnight\s*of|To\s*Date\s*&\s*Time|Expiry\s*Date|Policy\s*Expiry\s*Date|Valid\s*Upto|Insurance\s+To|To)\s*[:\-]?\s*{DATE_PAT}",
+            rf"to\s+midnight\s+on[\s\S]{{0,80}}?{DATE_PAT}",
         ],
         confidence=0.91,
     )

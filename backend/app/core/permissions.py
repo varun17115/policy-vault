@@ -27,6 +27,15 @@ class Perm(str, Enum):
     AUDIT_READ = "audit:read"
     SETTINGS_MANAGE = "settings:manage"
 
+    INSURERS_MANAGE = "insurers:manage"
+    EXCEL_IMPORT = "excel:import"
+    EXCEL_EXPORT = "excel:export"
+    REMINDERS_READ = "reminders:read"
+    REMINDERS_MANAGE = "reminders:manage"
+    VAULT_READ = "vault:read"
+    VAULT_UPLOAD = "vault:upload"
+    VAULT_DOWNLOAD = "vault:download"
+
 
 DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
     RoleName.ADMIN.value: [p.value for p in Perm],
@@ -37,5 +46,12 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
         Perm.POLICIES_READ.value,
         Perm.POLICIES_SEARCH.value,
         Perm.DASHBOARD_VIEW.value,
+        Perm.EXCEL_IMPORT.value,
+        Perm.EXCEL_EXPORT.value,
+        Perm.REMINDERS_READ.value,
+        Perm.REMINDERS_MANAGE.value,
+        Perm.VAULT_READ.value,
+        Perm.VAULT_UPLOAD.value,
+        Perm.VAULT_DOWNLOAD.value,
     ],
 }
